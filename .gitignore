@@ -1,0 +1,35 @@
+# 環境與密鑰
+.env
+.venv/
+venv/
+env/
+
+# 本地資料庫（勿提交 mint / 黑名單紀錄）
+data/*
+!data/.gitkeep
+data/seadrop_mints.db
+data/*.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+*.egg-info/
+dist/
+build/
+
+# 測試 / 工具
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 系統與 IDE
+.DS_Store
+.vscode/
+.idea/
+
+# 日誌
+*.log

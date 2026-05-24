@@ -1,0 +1,6 @@
+web3
+eth-account
+eth-abi
+python-dotenv
+requests
+tomli; python_version < "3.11"

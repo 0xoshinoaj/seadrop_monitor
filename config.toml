@@ -1,0 +1,19 @@
+# SeaDrop Monitor 設定
+# CLI 參數可覆寫此檔（例如 --hot-min-txs 20）
+
+[monitor]
+poll_interval_seconds = 15.0
+confirmations = 2
+lookback_blocks = 500
+chains = ["eth_mainnet"]
+
+# 熱門 🔥 通知條件
+[hot]
+# 統計時間窗（秒）；300 = 近 5 分鐘
+window_seconds = 300
+# 視窗內至少幾筆 mint 交易
+min_txs = 10
+# 視窗內至少 mint 幾個 NFT；0 = 不檢查數量
+min_qty = 0
+# 同一合約兩次熱門通知的最短間隔（秒）
+cooldown_seconds = 300
