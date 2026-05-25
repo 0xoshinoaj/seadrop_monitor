@@ -728,8 +728,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             ):
                 try:
                     profile = get_chain_profile(clone_chain_key)
-                    rpc_url = pick_first_healthy_rpc(profile)
-                    w3_clone = make_web3(rpc_url)
+                    rpc_url = pick_first_healthy_rpc(clone_chain_key)
+                    w3_clone = make_web3(rpc_url, profile, timeout_seconds=20.0)
                     round_clones = scan_factory_once(
                         w3_clone,
                         store=clone_store,
