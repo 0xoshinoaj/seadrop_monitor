@@ -32,6 +32,7 @@ _CHAIN_WEBHOOK_ENV_KEYS: Dict[str, List[str]] = {
 
 COLOR_NEW_NFT = 0x57F287
 COLOR_HOT_NFT = 0xFEE75C
+COLOR_UPCOMING_CLONE = 0x5865F2
 _FIELD_NAME_BLANK = "\u200b"
 _PRICE_UNKNOWN = "—"
 _INDICATOR_GT_MINT = " ✅"
@@ -295,6 +296,74 @@ class DiscordNotifier:
             thumbnail_url=thumbnail_url,
             color=COLOR_HOT_NFT,
         )
+        self._post({"embeds": [embed]})
+
+    def send_upcoming_clone(
+        self,
+        *,
+        chain_key: str,
+        native_symbol: str,
+        name: str,
+        symbol: str,
+        nft_contract: str,
+        public_status: str,
+        public_mint_text: str,
+        public_time_text: str,
+        max_wallet_text: str,
+        supply_text: str,
+        phases_text: str,
+        floor_text: str,
+        offer_text: str,
+        mint_price_wei: int,
+        block_number: int,
+        txn_url: Optional[str],
+        opensea_url: Optional[str],
+        twitter_url: Optional[str],
+        website_url: Optional[str],
+        thumbnail_url: Optional[str],
+    ) -> None:
+        chain_label = chain_discord_label(chain_key, native_symbol)
+        fields: List[Dict[str, Any]] = [
+            {"name": "狀態", "value": _code_value(public_status), "inline": True},
+            {"name": "Symbol", "value": _code_value(symbol), "inline": True},
+            {"name": "Block", "value": _code_value(str(block_number)), "inline": True},
+            {"name": "公售價", "value": _code_value(public_mint_text), "inline": True},
+            {"name": "Max/Wallet", "value": _code_value(max_wallet_text), "inline": True},
+            {"name": "Supply", "value": _code_value(supply_text), "inline": True},
+            {
+                "name": "公售時間",
+                "value": _code_value(public_time_text),
+                "inline": False,
+            },
+            {"name": "Floor", "value": _code_value(floor_text), "inline": True},
+            {
+                "name": _price_field_name(
+                    "Offer", offer_text, mint_price_wei, native_symbol
+                ),
+                "value": _code_value(offer_text),
+                "inline": True,
+            },
+        ]
+        phases = (phases_text or "—").strip()
+        if len(phases) > 1020:
+            phases = phases[:1017] + "…"
+        fields.append({"name": "Phases", "value": phases, "inline": False})
+        link_row = _format_link_row(
+            txn_url=txn_url,
+            opensea_url=opensea_url,
+            twitter_url=twitter_url,
+            website_url=website_url,
+        )
+        if link_row:
+            fields.append({"name": _FIELD_NAME_BLANK, "value": link_row, "inline": False})
+        embed: Dict[str, Any] = {
+            "title": f"📋 {name} ({chain_label})",
+            "description": f"`{nft_contract}`",
+            "color": COLOR_UPCOMING_CLONE,
+            "fields": fields,
+        }
+        if thumbnail_url and thumbnail_url.startswith("https://"):
+            embed["thumbnail"] = {"url": thumbnail_url}
         self._post({"embeds": [embed]})
 
     def _post(self, payload: Dict[str, Any]) -> None:

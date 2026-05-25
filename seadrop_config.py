@@ -23,12 +23,21 @@ class HotConfig:
 
 
 @dataclass(frozen=True)
+class CloneFactoryConfig:
+    enabled: bool = True
+    chain_key: str = "eth_mainnet"
+    lookback_blocks: int = 2000
+    db_path: str = "data/create_clone.db"
+
+
+@dataclass(frozen=True)
 class AppConfig:
     poll_interval_seconds: float = 15.0
     confirmations: int = 2
     lookback_blocks: int = 500
     chains: Tuple[str, ...] = ("eth_mainnet",)
     hot: HotConfig = HotConfig()
+    clone_factory: CloneFactoryConfig = CloneFactoryConfig()
 
 
 def load_app_config(path: str | Path | None = None) -> AppConfig:
@@ -55,10 +64,20 @@ def load_app_config(path: str | Path | None = None) -> AppConfig:
         cooldown_seconds=int(hot_raw.get("cooldown_seconds", 300)),
     )
 
+    clone_raw = raw.get("clone_factory", {})
+    clone_factory = CloneFactoryConfig(
+        enabled=bool(clone_raw.get("enabled", True)),
+        chain_key=str(clone_raw.get("chain_key", "eth_mainnet")).strip()
+        or "eth_mainnet",
+        lookback_blocks=int(clone_raw.get("lookback_blocks", 2000)),
+        db_path=str(clone_raw.get("db_path", "data/create_clone.db")),
+    )
+
     return AppConfig(
         poll_interval_seconds=float(monitor.get("poll_interval_seconds", 15.0)),
         confirmations=int(monitor.get("confirmations", 2)),
         lookback_blocks=int(monitor.get("lookback_blocks", 500)),
         chains=chains or ("eth_mainnet",),
         hot=hot,
+        clone_factory=clone_factory,
     )

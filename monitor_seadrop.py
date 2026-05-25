@@ -24,9 +24,16 @@ from seadrop_constants import (
     SEADROP_MINT_TOPIC,
 )
 from seadrop_holders import fetch_holder_count
-from seadrop_discord import DiscordRouter, format_supply_xy, opensea_collection_url
+from seadrop_discord import (
+    DiscordNotifier,
+    DiscordRouter,
+    format_supply_xy,
+    opensea_collection_url,
+)
 from seadrop_opensea import fetch_opensea_market, opensea_collection_page_url
 from seadrop_nft_info import fetch_nft_contract_info, fetch_nft_image_url
+from seadrop_clone_scan import scan_factory_once
+from seadrop_clone_store import CloneStore
 from seadrop_config import load_app_config
 from seadrop_store import MintEvent, NftDiscovery, NftStore
 from utils.console import print_error, print_success, print_warn
@@ -613,6 +620,11 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="不發送 Discord webhook",
     )
+    p.add_argument(
+        "--no-clone-factory",
+        action="store_true",
+        help="不掃描 OpenSea createClone factory",
+    )
     p.add_argument("--once", action="store_true")
     return p.parse_args(list(argv) if argv is not None else None)
 
@@ -620,6 +632,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[Iterable[str]] = None) -> int:
     load_dotenv()
     args = parse_args(argv)
+    cfg = load_app_config(args.config)
     store = NftStore(args.db)
 
     webhook_url = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
@@ -629,6 +642,21 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         if not discord.configured_chains:
             print_warn("未設定 Discord webhook，僅終端輸出")
             discord = None
+
+    clone_store: Optional[CloneStore] = None
+    clone_notifier: Optional[DiscordNotifier] = None
+    clone_chain_key = cfg.clone_factory.chain_key
+    clone_enabled = cfg.clone_factory.enabled and not args.no_clone_factory
+    if clone_enabled:
+        clone_store = CloneStore(cfg.clone_factory.db_path)
+        if not args.no_discord:
+            clone_wh = os.getenv("DISCORD_WEBHOOK_CLONE", "").strip()
+            if clone_wh:
+                clone_notifier = DiscordNotifier(webhook_url=clone_wh)
+            else:
+                print_warn(
+                    "已啟用 clone factory 監測，但未設定 DISCORD_WEBHOOK_CLONE（僅終端）"
+                )
 
     methods_desc = " ".join(
         f"{name}(0x{sel})" for sel, name in MINT_METHOD_NAMES.items()
@@ -647,6 +675,12 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     )
     if discord:
         print_warn(f"Discord webhook：{', '.join(discord.configured_chains)}")
+    if clone_enabled:
+        print_warn(
+            f"Clone factory（{clone_chain_key}）| "
+            f"DB {cfg.clone_factory.db_path} | "
+            f"webhook {'已設定' if clone_notifier else '未設定'}"
+        )
     if not os.getenv("OPENSEA_API_KEY", "").strip():
         print_warn("未設定 OPENSEA_API_KEY，Floor / Offer 將顯示 —")
     for chain_key in args.chains:
@@ -660,6 +694,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             round_new = 0
             round_mints = 0
             round_hot = 0
+            round_clones = 0
             for chain_key in args.chains:
                 try:
                     result, head = scan_chain_once(
@@ -687,10 +722,31 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 except Exception as e:  # noqa: BLE001
                     print_error(f"[{chain_key}] 掃描失敗: {e}")
 
-            if round_new or round_mints or round_hot:
+            if (
+                clone_store
+                and clone_chain_key in args.chains
+            ):
+                try:
+                    profile = get_chain_profile(clone_chain_key)
+                    rpc_url = pick_first_healthy_rpc(profile)
+                    w3_clone = make_web3(rpc_url)
+                    round_clones = scan_factory_once(
+                        w3_clone,
+                        store=clone_store,
+                        chain_key=clone_chain_key,
+                        lookback_blocks=cfg.clone_factory.lookback_blocks,
+                        clone_notifier=clone_notifier,
+                        native_symbol=profile.native_symbol,
+                        mint_store=store,
+                    )
+                except Exception as e:  # noqa: BLE001
+                    print_error(f"[clone] 掃描失敗: {e}")
+
+            if round_new or round_mints or round_hot or round_clones:
                 print_warn(
                     f"本輪：新 NFT {round_new} | 新 mint 事件 {round_mints} | "
-                    f"熱門通知 {round_hot} | 累計 NFT {store.count_nfts()}\n"
+                    f"熱門通知 {round_hot} | 新 clone {round_clones} | "
+                    f"累計 NFT {store.count_nfts()}\n"
                 )
             elif not args.once:
                 print()
@@ -701,6 +757,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             time.sleep(args.poll_interval)
     finally:
         store.close()
+        if clone_store is not None:
+            clone_store.close()
 
     return 0
 

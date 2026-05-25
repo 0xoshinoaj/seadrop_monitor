@@ -126,6 +126,17 @@ def pick_first_healthy_rpc(
     raise RuntimeError(f"鏈 {chain_key} 所有 RPC 皆失敗，最後錯誤: {last_error}")
 
 
+def format_explorer_address(profile: ChainProfile, address: str) -> Optional[str]:
+    """由 explorer_tx_url 推導地址頁；未設定則回傳 None。"""
+    if not profile.explorer_tx_url:
+        return None
+    addr = address.strip()
+    if not addr.startswith("0x"):
+        addr = "0x" + addr
+    base = profile.explorer_tx_url.split("/tx/")[0].rstrip("/")
+    return f"{base}/address/{addr}"
+
+
 def format_explorer_tx(profile: ChainProfile, tx_hash: str) -> Optional[str]:
     """將交易哈希代入 explorer_tx_url；未設定則回傳 None。"""
     if not profile.explorer_tx_url:

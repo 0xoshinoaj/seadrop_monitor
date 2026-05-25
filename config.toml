@@ -17,3 +17,10 @@ min_txs = 10
 min_qty = 0
 # 同一合約兩次熱門通知的最短間隔（秒）
 cooldown_seconds = 300
+
+# OpenSea createClone factory：即將上 OS 的新 SeaDrop clone（與 mint 監測分開 webhook）
+[clone_factory]
+enabled = true
+chain_key = "eth_mainnet"
+lookback_blocks = 2000
+db_path = "data/create_clone.db"

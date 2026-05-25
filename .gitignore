@@ -8,6 +8,9 @@ env/
 data/*
 !data/.gitkeep
 data/seadrop_mints.db
+data/upcoming_drops.db
+data/seadrop_onchain.db
+data/create_clone.db
 data/*.db
 
 # Python
